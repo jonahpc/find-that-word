@@ -26,8 +26,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -88,8 +91,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale.US
             val voices = tts?.voices
-                ?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                ?.sortedByDescending { it.quality }
+                ?.filter {
+                    it.locale.language == "en" &&
+                        !it.isNetworkConnectionRequired &&
+                        it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+                }
+                ?.distinctBy { it.name }
+                ?.sortedWith(
+                    compareByDescending<Voice> {
+                        when (it.locale.country.uppercase(Locale.US)) {
+                            "US" -> 3
+                            "GB" -> 2
+                            "AU", "CA" -> 1
+                            else -> 0
+                        }
+                    }.thenByDescending { it.quality }
+                        .thenBy { it.name }
+                )
                 ?: emptyList()
             availableVoicesState.value = voices
             voices.firstOrNull()?.let { tts?.voice = it }
@@ -402,18 +420,27 @@ fun FindThatWordScreen(
             notice?.let { msg ->
                 Spacer(Modifier.height(10.dp))
                 Surface(
+                    onClick = { notice = null },
                     shape = RoundedCornerShape(14.dp),
                     color = AmberBg,
                     border = BorderStroke(1.dp, AmberBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        msg,
-                        color = AmberInk,
-                        fontSize = 15.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            msg,
+                            color = AmberInk,
+                            fontSize = 14.sp,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("✕", color = AmberInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -684,9 +711,17 @@ fun FindThatWordScreen(
                                                     shape = RoundedCornerShape(16.dp),
                                                     border = BorderStroke(2.dp, AmberBorder),
                                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = AmberBg),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                                     modifier = Modifier.weight(1f).height(52.dp)
                                                 ) {
-                                                    Text("Close", color = AmberInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                                    Text(
+                                                        "Close",
+                                                        color = AmberInk,
+                                                        fontSize = 17.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
                                                 }
 
                                                 Button(
@@ -697,9 +732,16 @@ fun FindThatWordScreen(
                                                     },
                                                     shape = RoundedCornerShape(16.dp),
                                                     colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
-                                                    modifier = Modifier.weight(1.25f).height(52.dp)
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                                    modifier = Modifier.weight(1.3f).height(52.dp)
                                                 ) {
-                                                    Text("✓ That's it", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                                    Text(
+                                                        "✓ That's it",
+                                                        fontSize = 17.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
                                                 }
                                             }
                                         }
@@ -786,50 +828,97 @@ fun FindThatWordScreen(
 
     // Simple 3-tab Settings Bottom Sheet
     if (showSettings) {
+        val displayVoices = remember(availableVoices) {
+            buildFriendlyVoiceList(availableVoices)
+        }
+        val activeVoiceName = selectedVoiceName.ifBlank { displayVoices.firstOrNull()?.voice?.name ?: "" }
+
         ModalBottomSheet(onDismissRequest = { showSettings = false }, containerColor = SurfaceWhite) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkDark)
 
                 TabRow(selectedTabIndex = settingsTab, containerColor = SurfaceWhite) {
                     listOf("Voice", "Names", "AI").forEachIndexed { idx, label ->
                         Tab(
                             selected = settingsTab == idx,
                             onClick = { settingsTab = idx },
-                            text = { Text(label, fontWeight = FontWeight.Bold) }
+                            text = {
+                                Text(
+                                    label,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
 
                 when (settingsTab) {
                     0 -> {
-                        if (availableVoices.isNotEmpty()) {
-                            Text("Voice", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkMuted)
-                            LazyColumn(modifier = Modifier.heightIn(max = 180.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(availableVoices.take(8)) { v ->
-                                    val isSelected = selectedVoiceName == v.name
+                        if (displayVoices.isNotEmpty()) {
+                            Text("Voice (tap to hear)", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkMuted)
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = 210.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                items(displayVoices) { item ->
+                                    val isSelected = activeVoiceName == item.voice.name
                                     Surface(
                                         onClick = {
-                                            selectedVoiceName = v.name
-                                            prefs.edit().putString("voice", v.name).apply()
-                                            onSpeak("Globe, Spoon, or Ladle?", v.name, speechSpeed)
+                                            selectedVoiceName = item.voice.name
+                                            prefs.edit().putString("voice", item.voice.name).apply()
+                                            onSpeak("Globe, Spoon, or Ladle?", item.voice.name, speechSpeed)
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = if (isSelected) Color(0xFFE3F2EF) else BgCream,
                                         border = BorderStroke(1.5.dp, if (isSelected) SagePrimary else BorderSoft),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(12.dp),
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(v.name.substringAfterLast("-"), fontWeight = FontWeight.SemiBold)
-                                            Text("🔊 Test", color = SagePrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    item.title,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp,
+                                                    color = InkDark,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    item.subtitle,
+                                                    fontSize = 12.sp,
+                                                    color = InkMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                if (isSelected) "✓ Active" else "🔊 Test",
+                                                color = SagePrimary,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
                                         }
                                     }
                                 }
                             }
                         }
+
+                        Text("Speed", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = InkMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             listOf("Slow" to 0.80f, "Normal" to 0.92f, "Faster" to 1.05f).forEach { (label, rate) ->
                                 val active = kotlin.math.abs(speechSpeed - rate) < 0.05f
@@ -837,14 +926,24 @@ fun FindThatWordScreen(
                                     onClick = {
                                         speechSpeed = rate
                                         prefs.edit().putFloat("speed", rate).apply()
-                                        onSpeak("Globe, Spoon, or Ladle?", selectedVoiceName, rate)
+                                        onSpeak("Globe, Spoon, or Ladle?", activeVoiceName, rate)
                                     },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).height(46.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.5.dp, if (active) SagePrimary else BorderSoft),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = if (active) Color(0xFFE3F2EF) else BgCream
                                     )
                                 ) {
-                                    Text(label, color = if (active) SagePrimary else InkDark, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        label,
+                                        color = if (active) SagePrimary else InkDark,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }
@@ -853,7 +952,13 @@ fun FindThatWordScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Read words aloud automatically")
+                            Text(
+                                "Read words aloud automatically",
+                                fontSize = 15.sp,
+                                color = InkDark,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
                             Switch(checked = autoSpeak, onCheckedChange = {
                                 autoSpeak = it
                                 prefs.edit().putBoolean("autoSpeak", it).apply()
@@ -868,12 +973,14 @@ fun FindThatWordScreen(
                             value = newName,
                             onValueChange = { newName = it },
                             placeholder = { Text("Name (e.g. Sarah, Dr. Patel)") },
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = newClue,
                             onValueChange = { newClue = it },
                             placeholder = { Text("Short clue (e.g. daughter in Chicago)") },
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
@@ -886,11 +993,11 @@ fun FindThatWordScreen(
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("+ Add Name", fontWeight = FontWeight.Bold)
+                            Text("+ Add Name", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
-                        LazyColumn(modifier = Modifier.heightIn(max = 160.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LazyColumn(modifier = Modifier.heightIn(max = 170.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(personalNames) { item ->
                                 Surface(shape = RoundedCornerShape(12.dp), color = BgCream, modifier = Modifier.fillMaxWidth()) {
                                     Row(
@@ -899,14 +1006,14 @@ fun FindThatWordScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(item.name, fontWeight = FontWeight.Bold)
+                                            Text(item.name, fontWeight = FontWeight.Bold, color = InkDark)
                                             Text(item.clues, fontSize = 13.sp, color = InkMuted)
                                         }
                                         TextButton(onClick = {
                                             personalNames = personalNames.filterNot { it == item }
                                             saveNames(prefs, personalNames)
                                         }) {
-                                            Text("Remove", color = Color(0xFFB8423B))
+                                            Text("Remove", color = Color(0xFFB8423B), maxLines = 1, softWrap = false)
                                         }
                                     }
                                 }
@@ -915,103 +1022,166 @@ fun FindThatWordScreen(
                     }
 
                     2 -> {
-                        Text(
-                            if (modelInstalled) "● Offline AI Ready (100% Private)" else "○ Offline brain not downloaded yet",
-                            fontWeight = FontWeight.Bold,
-                            color = if (modelInstalled) SagePrimary else AmberInk
-                        )
-
-                        if (isDownloading) {
-                            LinearProgressIndicator(
-                                progress = { downloadPercent / 100f },
-                                color = SagePrimary,
-                                modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                if (modelInstalled) "● Offline AI Ready (100% Private)" else "○ Offline brain not downloaded yet",
+                                fontWeight = FontWeight.Bold,
+                                color = if (modelInstalled) SagePrimary else AmberInk
                             )
-                            Text(downloadStatus, fontSize = 13.sp, color = SagePrimary)
-                        } else {
-                            DEFAULT_ANDROID_MODELS.forEach { opt ->
-                                OutlinedButton(
-                                    onClick = { startModelDownload(opt) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("${opt.label} (${opt.sizeText})", color = InkDark, fontSize = 14.sp)
-                                }
-                            }
-                            TextButton(
-                                onClick = { modelPickerLauncher.launch(arrayOf("*/*")) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Or pick a local .task file...", color = InkMuted)
-                            }
-                        }
 
-                        var copiedMsg by remember { mutableStateOf(false) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("Find That Word Logs", wordEngine.getLogsText()))
-                                    copiedMsg = true
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (copiedMsg) "Copied!" else "Copy Logs", color = InkDark)
-                            }
-                            Button(
-                                onClick = {
-                                    val body = Uri.encode("### Android Diagnostics\n```\n${wordEngine.getLogsText().takeLast(2000)}\n```")
-                                    val title = Uri.encode("[Android] Error Report")
-                                    val url = "https://github.com/jonahpc/find-that-word/issues/new?title=$title&body=$body"
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Send Report", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        val updNow = availableUpdate
-                        if (updNow != null) {
-                            Button(
-                                onClick = { triggerAppUpdate(updNow) },
-                                enabled = !isUpdatingApp,
-                                colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    if (isUpdatingApp) "Downloading v${updNow.version} (${updateProgress}%)..."
-                                    else "Install Update v${updNow.version}",
-                                    fontWeight = FontWeight.Bold
+                            if (isDownloading) {
+                                LinearProgressIndicator(
+                                    progress = { downloadPercent / 100f },
+                                    color = SagePrimary,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                            }
-                        } else {
-                            TextButton(
-                                onClick = {
-                                    updateCheckMsg = "Checking..."
-                                    scope.launch {
-                                        val found = AppUpdater.checkForUpdate(context)
-                                        availableUpdate = found
-                                        updateCheckMsg = if (found != null) {
-                                            "Update v${found.version} ready!"
-                                        } else {
-                                            "Up to date (v${AppUpdater.currentVersionName(context)})"
+                                Text(downloadStatus, fontSize = 13.sp, color = SagePrimary)
+                            } else {
+                                DEFAULT_ANDROID_MODELS.forEach { opt ->
+                                    Surface(
+                                        onClick = { startModelDownload(opt) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = BgCream,
+                                        border = BorderStroke(1.dp, BorderSoft),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(opt.label, color = InkDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                                Text("Size: ${opt.sizeText}", color = InkMuted, fontSize = 12.sp)
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Download", color = SagePrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false)
                                         }
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    updateCheckMsg.ifBlank { "Check for App Updates (v${AppUpdater.currentVersionName(context)})" },
-                                    color = SagePrimary,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                }
+                                TextButton(
+                                    onClick = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Or pick a local .task file...", color = InkMuted, maxLines = 1, softWrap = false)
+                                }
+                            }
+
+                            var copiedMsg by remember { mutableStateOf(false) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("Find That Word Logs", wordEngine.getLogsText()))
+                                        copiedMsg = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = Modifier.weight(1f).height(46.dp)
+                                ) {
+                                    Text(if (copiedMsg) "Copied!" else "Copy Logs", color = InkDark, maxLines = 1, softWrap = false)
+                                }
+                                Button(
+                                    onClick = {
+                                        val body = Uri.encode("### Android Diagnostics\n```\n${wordEngine.getLogsText().takeLast(2000)}\n```")
+                                        val title = Uri.encode("[Android] Error Report")
+                                        val url = "https://github.com/jonahpc/find-that-word/issues/new?title=$title&body=$body"
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    modifier = Modifier.weight(1f).height(46.dp)
+                                ) {
+                                    Text("Send Report", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+                            }
+
+                            val updNow = availableUpdate
+                            if (updNow != null) {
+                                Button(
+                                    onClick = { triggerAppUpdate(updNow) },
+                                    enabled = !isUpdatingApp,
+                                    colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Text(
+                                        if (isUpdatingApp) "Downloading v${updNow.version} (${updateProgress}%)..."
+                                        else "Install Update v${updNow.version}",
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            } else {
+                                TextButton(
+                                    onClick = {
+                                        updateCheckMsg = "Checking..."
+                                        scope.launch {
+                                            val found = AppUpdater.checkForUpdate(context)
+                                            availableUpdate = found
+                                            updateCheckMsg = if (found != null) {
+                                                "Update v${found.version} ready!"
+                                            } else {
+                                                "Up to date (v${AppUpdater.currentVersionName(context)})"
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        updateCheckMsg.ifBlank { "Check for App Updates (v${AppUpdater.currentVersionName(context)})" },
+                                        color = SagePrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
             }
         }
+    }
+}
+
+private data class FriendlyVoice(
+    val voice: Voice,
+    val title: String,
+    val subtitle: String
+)
+
+private fun buildFriendlyVoiceList(voices: List<Voice>): List<FriendlyVoice> {
+    val counters = mutableMapOf<String, Int>()
+    val regionNames = mapOf(
+        "US" to "American",
+        "GB" to "British",
+        "AU" to "Australian",
+        "CA" to "Canadian",
+        "IN" to "Indian",
+        "IE" to "Irish"
+    )
+    // Curate up to 8 distinct offline English voices with clean human labels
+    return voices.take(8).map { v ->
+        val country = v.locale.country.uppercase(Locale.US)
+        val region = regionNames[country] ?: "English"
+        val idx = (counters[region] ?: 0) + 1
+        counters[region] = idx
+        val qualityLabel = when {
+            v.quality >= Voice.QUALITY_VERY_HIGH -> "Natural offline voice"
+            v.quality >= Voice.QUALITY_HIGH -> "Clear offline voice"
+            else -> "Offline voice"
+        }
+        FriendlyVoice(
+            voice = v,
+            title = "$region Voice $idx",
+            subtitle = qualityLabel
+        )
     }
 }
 
