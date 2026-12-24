@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -199,7 +201,12 @@ fun FindThatWordScreen(
     }
 
     val accumulatedTranscript = remember { StringBuilder() }
+    var latestPartial by remember { mutableStateOf("") }
+    var pendingSubmit by remember { mutableStateOf(false) }
+    var finalizeJob by remember { mutableStateOf<Job?>(null) }
+    var restartJob by remember { mutableStateOf<Job?>(null) }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var useFallbackRecognizer by remember { mutableStateOf(false) }
 
     fun startModelDownload(option: OfflineModelOption) {
         if (isDownloading) return
@@ -269,18 +276,57 @@ fun FindThatWordScreen(
         }
     }
 
+    fun destroyRecognizer() {
+        restartJob?.cancel()
+        restartJob = null
+        finalizeJob?.cancel()
+        finalizeJob = null
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+        } catch (_: Exception) { }
+        recognizer = null
+    }
+
+    fun finishAndSubmitTranscript() {
+        if (!pendingSubmit) return
+        pendingSubmit = false
+        val leftover = latestPartial.trim()
+        if (leftover.isNotEmpty()) {
+            if (accumulatedTranscript.isNotEmpty()) accumulatedTranscript.append(' ')
+            accumulatedTranscript.append(leftover)
+            latestPartial = ""
+        }
+        val finalText = accumulatedTranscript.toString().trim()
+        destroyRecognizer()
+        wordEngine.log("Final transcript (${finalText.length} chars): ${finalText.take(80)}")
+        if (finalText.isEmpty()) {
+            notice = "Didn't catch any words — try again."
+        } else {
+            submitClue(finalText)
+        }
+    }
+
     fun startSpeechCapture() {
         onStopSpeak()
         notice = null
+        destroyRecognizer()
         accumulatedTranscript.clear()
+        latestPartial = ""
+        pendingSubmit = false
         isListening = true
 
-        val sr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+        val useOnDevice = !useFallbackRecognizer &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+
+        val sr = if (useOnDevice) {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         } else {
             SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer = sr
+        wordEngine.log("Starting speech capture (onDevice=$useOnDevice)")
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -288,6 +334,20 @@ fun FindThatWordScreen(
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 8000L)
+        }
+
+        fun scheduleRestart(delayMs: Long = 150L) {
+            restartJob?.cancel()
+            restartJob = scope.launch {
+                delay(delayMs)
+                if (isListening && recognizer === sr) {
+                    try {
+                        sr.startListening(intent)
+                    } catch (e: Exception) {
+                        wordEngine.log("Speech restart failed: ${e.message}")
+                    }
+                }
+            }
         }
 
         sr.setRecognitionListener(object : RecognitionListener {
@@ -299,21 +359,52 @@ fun FindThatWordScreen(
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onError(error: Int) {
-                if (isListening && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                    sr.startListening(intent)
+                wordEngine.log("SpeechRecognizer onError code=$error (isListening=$isListening, pendingSubmit=$pendingSubmit)")
+                // Commit any partial words silently captured before the pause/error
+                val partial = latestPartial.trim()
+                if (partial.isNotEmpty()) {
+                    if (accumulatedTranscript.isNotEmpty()) accumulatedTranscript.append(' ')
+                    accumulatedTranscript.append(partial)
+                    latestPartial = ""
+                }
+                if (pendingSubmit) {
+                    finishAndSubmitTranscript()
+                    return
+                }
+                if (!isListening) return
+                // If on-device recognizer reports language/model unavailable, fall back cleanly
+                if (useOnDevice && (error == 12 || error == 13 || error == SpeechRecognizer.ERROR_CLIENT)) {
+                    useFallbackRecognizer = true
+                    startSpeechCapture()
+                    return
+                }
+                if (error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                ) {
+                    scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 300L else 120L)
                 }
             }
             override fun onResults(results: Bundle?) {
-                val chunk = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!chunk.isNullOrBlank()) {
+                val chunk = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                val chosen = if (!chunk.isNullOrBlank()) chunk else latestPartial.trim()
+                latestPartial = ""
+                if (chosen.isNotEmpty()) {
                     if (accumulatedTranscript.isNotEmpty()) accumulatedTranscript.append(' ')
-                    accumulatedTranscript.append(chunk.trim())
+                    accumulatedTranscript.append(chosen)
                 }
-                if (isListening) {
-                    sr.startListening(intent)
+                if (pendingSubmit) {
+                    finishAndSubmitTranscript()
+                } else if (isListening) {
+                    scheduleRestart(100L)
                 }
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                if (!partial.isNullOrBlank()) {
+                    latestPartial = partial
+                }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         sr.startListening(intent)
@@ -322,16 +413,29 @@ fun FindThatWordScreen(
     fun stopSpeechCapture(submit: Boolean) {
         isListening = false
         voiceLevel = 0f
-        recognizer?.stopListening()
-        recognizer?.destroy()
-        recognizer = null
+        restartJob?.cancel()
+        restartJob = null
 
-        if (!submit) return
-        val finalText = accumulatedTranscript.toString().trim()
-        if (finalText.isEmpty()) {
-            notice = "Didn't catch any words — try again."
-        } else {
-            submitClue(finalText)
+        if (!submit) {
+            pendingSubmit = false
+            latestPartial = ""
+            accumulatedTranscript.clear()
+            destroyRecognizer()
+            return
+        }
+
+        // Let Android flush its final words after stopListening() instead of killing it immediately!
+        pendingSubmit = true
+        try {
+            recognizer?.stopListening()
+        } catch (_: Exception) { }
+
+        finalizeJob?.cancel()
+        finalizeJob = scope.launch {
+            delay(700L)
+            if (pendingSubmit) {
+                finishAndSubmitTranscript()
+            }
         }
     }
 
