@@ -127,6 +127,7 @@ class LocalWordEngine(private val context: Context) {
         log("Download complete: ${modelFile.length() / (1024 * 1024)} MB")
     }
 
+    @Synchronized
     private fun ensureLoaded(): LlmInference {
         llm?.let { return it }
         require(isModelInstalled()) {
@@ -155,6 +156,15 @@ class LocalWordEngine(private val context: Context) {
         throw IllegalStateException(lastError?.message ?: "Could not load offline AI model.", lastError)
     }
 
+    suspend fun warmUp() = withContext(Dispatchers.IO) {
+        if (!isModelInstalled() || llm != null) return@withContext
+        try {
+            ensureLoaded()
+        } catch (t: Throwable) {
+            log("Background warmup failed: ${t.message}")
+        }
+    }
+
     suspend fun findWords(
         turns: List<ConversationTurn>,
         closeWords: List<String>,
@@ -163,81 +173,131 @@ class LocalWordEngine(private val context: Context) {
     ): List<WordCandidate> = withContext(Dispatchers.IO) {
         val engine = ensureLoaded()
 
-        val namesBlock = if (personalNames.isEmpty()) "(None)" else {
-            personalNames.joinToString("\n") { "- ${it.name}: ${it.clues}" }
+        val namesBlock = if (personalNames.isEmpty()) "" else {
+            "Personal names: " + personalNames.joinToString("; ") { "${it.name} (${it.clues})" } + "\n"
         }
 
-        val historyBlock = turns.joinToString("\n") { t ->
-            if (t.isUser) "User: ${t.text}" else "Previously shown: ${t.text}"
-        }
+        val userClues = turns.filter { it.isUser }.joinToString(" / ") { it.text }
+        val closeLine = if (closeWords.isNotEmpty()) {
+            "Very close words (suggest 3 close neighbors): ${closeWords.joinToString(", ")}\n"
+        } else ""
+        val avoidLine = if (rejectedWords.isNotEmpty()) {
+            "Do NOT repeat: ${rejectedWords.joinToString(", ")}\n"
+        } else ""
 
         val prompt = buildString {
-            appendLine("You are a warm word-finding assistant helping someone recall a common everyday English word or personal name.")
-            appendLine("The speaker often pauses or says 'um', 'uh', 'well', 'you know'. Ignore filler words and focus only on the meaning.")
-            appendLine("RULES:")
-            appendLine("1. Reply ONLY with a JSON array of 3 objects: [{\"word\":\"Globe\",\"emoji\":\"🌍\",\"shortMeaning\":\"Round model of the Earth\"}]")
-            appendLine("2. ONLY suggest real, common everyday English words (or names from Personal Names). Never invent words.")
-            appendLine("3. Put ONLY the clean capitalized word in \"word\".")
-            if (closeWords.isNotEmpty()) {
-                appendLine("4. VERY CLOSE words (stay right in this neighborhood): ${closeWords.joinToString(", ")}")
-            }
-            if (rejectedWords.isNotEmpty()) {
-                appendLine("5. DO NOT repeat these already-shown words: ${rejectedWords.joinToString(", ")}")
-            }
-            appendLine("EXAMPLE: User: um like a map but spherical -> [{\"word\":\"Globe\",\"emoji\":\"🌍\",\"shortMeaning\":\"Round map of the Earth\"},{\"word\":\"Atlas\",\"emoji\":\"🗺️\",\"shortMeaning\":\"Book of maps\"},{\"word\":\"World\",\"emoji\":\"🌎\",\"shortMeaning\":\"Planet Earth\"}]")
+            appendLine("Help find the exact common English word someone is describing (ignore filler words like um, uh, well, you know).")
+            appendLine("Reply with EXACTLY 3 numbered lines in this exact format:")
+            appendLine("1. Word | emoji | short 4-word meaning")
+            appendLine("2. Word | emoji | short 4-word meaning")
+            appendLine("3. Word | emoji | short 4-word meaning")
+            appendLine("No intro, no extra text. Only real everyday English words.")
             appendLine()
-            appendLine("PERSONAL NAMES:")
-            appendLine(namesBlock)
+            appendLine("Example:")
+            appendLine("Clue: um like a map but spherical")
+            appendLine("1. Globe | 🌍 | Round map of Earth")
+            appendLine("2. Atlas | 🗺️ | Book of maps")
+            appendLine("3. Sphere | ⚪ | Round ball shape")
             appendLine()
-            appendLine("CONVERSATION:")
-            appendLine(historyBlock)
-            appendLine()
-            append("JSON array:")
+            if (namesBlock.isNotEmpty()) append(namesBlock)
+            if (closeLine.isNotEmpty()) append(closeLine)
+            if (avoidLine.isNotEmpty()) append(avoidLine)
+            appendLine("Clue: $userClues")
+            append("1.")
         }
 
-        log("Querying offline brain...")
-        val raw = engine.generateResponse(prompt)
-        log("Raw response length: ${raw.length}")
-        parseCandidates(raw, rejectedWords)
+        log("Querying offline brain (${prompt.length} chars)...")
+        val raw = "1." + engine.generateResponse(prompt)
+        log("Raw response: ${raw.take(220).replace('\n', ' ')}")
+        var results = parseCandidates(raw, rejectedWords)
+
+        // If the small phone model returned fewer than 3 options, ask once more for more words
+        if (results.size < 3) {
+            val already = (rejectedWords + results.map { it.word }).distinct()
+            val needed = 3 - results.size
+            val retryPrompt = buildString {
+                appendLine("Give $needed more common everyday English words matching this clue (do NOT repeat: ${already.joinToString(", ")}).")
+                appendLine("Format each line as: 1. Word | emoji | short meaning")
+                appendLine("Clue: $userClues")
+                append("1.")
+            }
+            val retryRaw = "1." + engine.generateResponse(retryPrompt)
+            log("Retry response: ${retryRaw.take(180).replace('\n', ' ')}")
+            val extra = parseCandidates(retryRaw, already)
+            results = (results + extra).distinctBy { it.word.lowercase() }.take(3)
+        }
+        results
     }
 
     private fun parseCandidates(raw: String, rejected: List<String>): List<WordCandidate> {
         val rejectedSet = rejected.map { it.lowercase().trim() }.toSet()
-        val start = raw.indexOf('[')
-        val end = raw.lastIndexOf(']')
-        if (start == -1 || end <= start) {
-            log("Could not find JSON array in model reply: ${raw.take(120)}")
-            return emptyList()
-        }
-        val slice = raw.substring(start, end + 1)
-        val arr = try {
-            JSONArray(slice)
-        } catch (e: Exception) {
-            log("JSON parse failed: ${e.message} | raw=${raw.take(160)}")
-            return emptyList()
-        }
         val result = mutableListOf<WordCandidate>()
-        for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            val rawWord = obj.optString("word", "")
+        val seen = mutableSetOf<String>()
+
+        fun addCandidate(rawWord: String, emoji: String, meaning: String) {
+            val cleaned = rawWord
+                .replace(Regex("\\*+"), "")
+                .replace(Regex("^[\"'`\\s]+|[\"'`\\s.,:;!?-]+$"), "")
                 .replace(Regex("\\{[^}]*\\}"), "")
                 .replace(Regex("\\([^)]*\\)"), "")
                 .trim()
-            if (rawWord.isEmpty()) continue
-            if (rawWord.lowercase() in rejectedSet) continue
-            val word = rawWord.replaceFirstChar { it.uppercase() }
-            result.add(
-                WordCandidate(
-                    word = word,
-                    emoji = obj.optString("emoji", "💬").ifBlank { "💬" },
-                    shortMeaning = obj.optString("shortMeaning", "").trim()
-                )
-            )
-            if (result.size >= 3) break
+            if (cleaned.isEmpty() || cleaned.length > 32) return
+            val key = cleaned.lowercase()
+            if (key in rejectedSet || key in seen) return
+            if (key in setOf("word", "clue", "example", "none", "null", "n/a")) return
+            seen.add(key)
+            val word = cleaned.replaceFirstChar { it.uppercase() }
+            val cleanEmoji = emoji.trim().ifBlank { "💬" }
+            val cleanMeaning = meaning.replace(Regex("\\*+"), "").trim().take(60)
+            result.add(WordCandidate(word = word, emoji = cleanEmoji, shortMeaning = cleanMeaning))
+        }
+
+        // 1. Primary: parse numbered/pipe lines ("1. Globe | 🌍 | Round map of Earth")
+        val lines = raw.lines()
+        for (rawLine in lines) {
+            val line = rawLine.trim()
+            if (line.isEmpty()) continue
+            val stripped = line.replace(Regex("^\\s*(?:\\d+[.)]|[-•*])\\s*"), "").trim()
+            if (stripped.isEmpty()) continue
+            if (stripped.contains('|')) {
+                val parts = stripped.split('|').map { it.trim() }
+                val w = parts.getOrElse(0) { "" }
+                val e = parts.getOrElse(1) { "💬" }
+                val m = parts.getOrElse(2) { "" }
+                addCandidate(w, e, m)
+            } else if (Regex("^\\s*\\d+[.)]\\s+").containsMatchIn(line)) {
+                // Fallback for "1. Globe - Round map of Earth" or "1. Globe: Round map"
+                val splitDash = stripped.split(Regex("\\s+[-–—:]\\s+"), limit = 2)
+                val w = splitDash[0].trim()
+                val m = splitDash.getOrElse(1) { "" }.trim()
+                addCandidate(w, "💬", m)
+            }
+            if (result.size >= 3) return result
+        }
+
+        // 2. Fallback: parse JSON array if model answered in JSON
+        val start = raw.indexOf('[')
+        val end = raw.lastIndexOf(']')
+        if (start != -1 && end > start) {
+            try {
+                val arr = JSONArray(raw.substring(start, end + 1))
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    addCandidate(
+                        obj.optString("word", ""),
+                        obj.optString("emoji", "💬"),
+                        obj.optString("shortMeaning", "")
+                    )
+                    if (result.size >= 3) break
+                }
+            } catch (e: Exception) {
+                log("JSON fallback parse failed: ${e.message}")
+            }
         }
         return result
     }
 
+    @Synchronized
     fun close() {
         llm?.close()
         llm = null

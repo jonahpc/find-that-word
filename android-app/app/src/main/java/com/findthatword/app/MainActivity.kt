@@ -184,6 +184,12 @@ fun FindThatWordScreen(
         availableUpdate = AppUpdater.checkForUpdate(context)
     }
 
+    LaunchedEffect(modelInstalled) {
+        if (modelInstalled) {
+            wordEngine.warmUp()
+        }
+    }
+
     fun triggerAppUpdate(upd: AvailableApkUpdate) {
         if (isUpdatingApp) return
         isUpdatingApp = true
