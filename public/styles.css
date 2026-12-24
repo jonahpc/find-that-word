@@ -301,6 +301,34 @@ html, body {
   box-shadow: 0 10px 24px rgba(184, 66, 59, 0.30);
 }
 
+.listening-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  border: 1.5px solid rgba(42, 123, 111, 0.35);
+  border-radius: var(--radius-pill);
+  padding: 8px 18px;
+  font-size: 19px;
+  font-weight: 800;
+  animation: fadeIn 0.16s ease;
+}
+
+.live-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: livePulse 1.2s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.45; }
+}
+
 .btn-icon {
   font-size: 28px;
   line-height: 1;

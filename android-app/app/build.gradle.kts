@@ -12,8 +12,8 @@ android {
         applicationId = "com.findthatword.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.15"
+        versionCode = 9
+        versionName = "1.0.16"
     }
 
     buildTypes {

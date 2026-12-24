@@ -128,6 +128,7 @@ const el = {
   stageFound: document.getElementById('stageFound'),
 
   talkBtn: document.getElementById('talkBtn'),
+  listeningCue: document.getElementById('listeningCue'),
   voiceOrb: document.getElementById('voiceOrb'),
   orbIdleIcon: document.getElementById('orbIdleIcon'),
   micIcon: document.getElementById('micIcon'),
@@ -350,6 +351,7 @@ function setListeningUI(listening) {
   el.micIcon.textContent = listening ? '✓' : '🎤';
   el.micLabel.textContent = listening ? 'Done' : 'Talk';
   el.cancelTalkBtn.classList.toggle('hidden', !listening);
+  if (el.listeningCue) el.listeningCue.classList.toggle('hidden', !listening);
   if (el.guideStart) el.guideStart.classList.toggle('active', !listening);
   if (el.guideStop) {
     el.guideStop.classList.toggle('active', listening);

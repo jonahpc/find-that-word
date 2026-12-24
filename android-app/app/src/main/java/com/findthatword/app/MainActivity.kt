@@ -672,6 +672,30 @@ fun FindThatWordScreen(
                                     )
                                 }
 
+                                if (isListening) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = Color(0xFFE3F2EF),
+                                        border = BorderStroke(1.5.dp, SagePrimary.copy(alpha = 0.4f))
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
+                                        ) {
+                                            Box(Modifier.size(11.dp).clip(CircleShape).background(SagePrimary))
+                                            Text(
+                                                "Listening — start talking",
+                                                color = Color(0xFF1F5F56),
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+
                                 // Separate moving Voice Orb underneath
                                 val haloScale by animateFloatAsState(
                                     targetValue = if (isListening) 1.06f + voiceLevel * 0.28f else 1f,
