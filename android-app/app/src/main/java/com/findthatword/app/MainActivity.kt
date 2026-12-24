@@ -843,8 +843,8 @@ fun FindThatWordScreen(
                         AppStage.RESULTS -> {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                                contentPadding = PaddingValues(vertical = 8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(vertical = 4.dp)
                             ) {
                                 item {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -856,52 +856,52 @@ fun FindThatWordScreen(
                                             shape = CircleShape,
                                             color = SurfaceWhite,
                                             border = BorderStroke(1.5.dp, BorderSoft),
-                                            modifier = Modifier.size(48.dp)
+                                            modifier = Modifier.size(40.dp)
                                         ) {
-                                            Box(contentAlignment = Alignment.Center) { Text("🔊", fontSize = 22.sp) }
+                                            Box(contentAlignment = Alignment.Center) { Text("🔊", fontSize = 18.sp) }
                                         }
                                     }
                                 }
 
                                 items(candidates) { cand ->
                                     Surface(
-                                        shape = RoundedCornerShape(24.dp),
+                                        shape = RoundedCornerShape(18.dp),
                                         color = SurfaceWhite,
                                         border = BorderStroke(2.dp, BorderSoft),
-                                        shadowElevation = 2.dp,
+                                        shadowElevation = 1.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .clickable { onSpeak(cand.word, selectedVoiceName, speechSpeed) }
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(58.dp)
-                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .size(48.dp)
+                                                        .clip(RoundedCornerShape(14.dp))
                                                         .background(SoftCream),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(cand.emoji, fontSize = 36.sp)
+                                                    Text(cand.emoji, fontSize = 30.sp)
                                                 }
                                                 Column(modifier = Modifier.weight(1f)) {
-                                                    Text(cand.word, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = InkDark)
+                                                    Text(cand.word, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, color = InkDark)
                                                     if (cand.shortMeaning.isNotBlank()) {
-                                                        Text(cand.shortMeaning, fontSize = 15.sp, color = InkMuted)
+                                                        Text(cand.shortMeaning, fontSize = 14.sp, color = InkMuted)
                                                     }
                                                 }
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(42.dp)
+                                                        .size(38.dp)
                                                         .clip(CircleShape)
                                                         .background(SoftCream),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text("🔊", fontSize = 18.sp)
+                                                    Text("🔊", fontSize = 16.sp)
                                                 }
                                             }
 
@@ -913,16 +913,16 @@ fun FindThatWordScreen(
                                                         closeWords = (closeWords + cand.word).distinct()
                                                         submitClue("\"${cand.word}\" is very close. Give me 3 closely related everyday words.")
                                                     },
-                                                    shape = RoundedCornerShape(16.dp),
+                                                    shape = RoundedCornerShape(14.dp),
                                                     border = BorderStroke(2.dp, AmberBorder),
                                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = AmberBg),
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                                                    modifier = Modifier.weight(1f).height(52.dp)
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                                    modifier = Modifier.weight(1f).height(44.dp)
                                                 ) {
                                                     Text(
                                                         "Close",
                                                         color = AmberInk,
-                                                        fontSize = 17.sp,
+                                                        fontSize = 16.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         maxLines = 1,
                                                         softWrap = false
@@ -935,14 +935,14 @@ fun FindThatWordScreen(
                                                         stage = AppStage.FOUND
                                                         if (autoSpeak) onSpeak(cand.word, selectedVoiceName, speechSpeed)
                                                     },
-                                                    shape = RoundedCornerShape(16.dp),
+                                                    shape = RoundedCornerShape(14.dp),
                                                     colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
-                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-                                                    modifier = Modifier.weight(1.3f).height(52.dp)
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                                    modifier = Modifier.weight(1.3f).height(44.dp)
                                                 ) {
                                                     Text(
                                                         "✓ That's it",
-                                                        fontSize = 17.sp,
+                                                        fontSize = 16.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         maxLines = 1,
                                                         softWrap = false

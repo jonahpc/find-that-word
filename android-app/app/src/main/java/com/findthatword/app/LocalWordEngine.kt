@@ -2,6 +2,7 @@ package com.findthatword.app
 
 import android.content.Context
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -165,6 +166,18 @@ class LocalWordEngine(private val context: Context) {
         }
     }
 
+    private fun runSessionQuery(engine: LlmInference, prompt: String): String {
+        val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
+            .setTemperature(0.15f)
+            .setTopK(20)
+            .setTopP(0.85f)
+            .build()
+        return LlmInferenceSession.createFromOptions(engine, sessionOptions).use { session ->
+            session.addQueryChunk(prompt)
+            session.generateResponse()
+        }
+    }
+
     suspend fun findWords(
         turns: List<ConversationTurn>,
         closeWords: List<String>,
@@ -174,55 +187,53 @@ class LocalWordEngine(private val context: Context) {
         val engine = ensureLoaded()
 
         val namesBlock = if (personalNames.isEmpty()) "" else {
-            "Personal names: " + personalNames.joinToString("; ") { "${it.name} (${it.clues})" } + "\n"
+            "Personal names they know: " + personalNames.joinToString("; ") { "${it.name} (${it.clues})" } + "\n"
         }
 
-        val userClues = turns.filter { it.isUser }.joinToString(" / ") { it.text }
+        val userClues = turns.filter { it.isUser }.joinToString(". ") { it.text }
         val closeLine = if (closeWords.isNotEmpty()) {
-            "Very close words (suggest 3 close neighbors): ${closeWords.joinToString(", ")}\n"
+            "Words that are very close (suggest 3 closely related everyday words): ${closeWords.joinToString(", ")}\n"
         } else ""
         val avoidLine = if (rejectedWords.isNotEmpty()) {
-            "Do NOT repeat: ${rejectedWords.joinToString(", ")}\n"
+            "Do NOT repeat any of these words: ${rejectedWords.joinToString(", ")}\n"
         } else ""
 
         val prompt = buildString {
-            appendLine("Help find the exact common English word someone is describing (ignore filler words like um, uh, well, you know).")
-            appendLine("Reply with EXACTLY 3 numbered lines in this exact format:")
-            appendLine("1. Word | emoji | short 4-word meaning")
-            appendLine("2. Word | emoji | short 4-word meaning")
-            appendLine("3. Word | emoji | short 4-word meaning")
-            appendLine("No intro, no extra text. Only real everyday English words.")
+            appendLine("You help someone with aphasia find a common everyday English word from their clue. Ignore filler words like um, uh, well, you know.")
+            appendLine("Suggest EXACTLY 3 real, common everyday English words. Never invent fake words.")
+            appendLine("Reply with ONLY 3 numbered lines in this exact format and nothing else:")
+            appendLine("1. Word | emoji | short meaning")
+            appendLine("2. Word | emoji | short meaning")
+            appendLine("3. Word | emoji | short meaning")
             appendLine()
             appendLine("Example:")
-            appendLine("Clue: um like a map but spherical")
-            appendLine("1. Globe | 🌍 | Round map of Earth")
-            appendLine("2. Atlas | 🗺️ | Book of maps")
-            appendLine("3. Sphere | ⚪ | Round ball shape")
+            appendLine("Clue: something you drink hot coffee out of")
+            appendLine("1. Mug | ☕ | Cup with a handle")
+            appendLine("2. Cup | 🥤 | Small drinking container")
+            appendLine("3. Thermos | 🫖 | Keeps hot drinks warm")
             appendLine()
             if (namesBlock.isNotEmpty()) append(namesBlock)
             if (closeLine.isNotEmpty()) append(closeLine)
             if (avoidLine.isNotEmpty()) append(avoidLine)
-            appendLine("Clue: $userClues")
-            append("1.")
+            append("Clue: $userClues")
         }
 
-        log("Querying offline brain (${prompt.length} chars)...")
-        val raw = "1." + engine.generateResponse(prompt)
-        log("Raw response: ${raw.take(220).replace('\n', ' ')}")
+        log("Querying offline brain (clue=${userClues.take(80)})...")
+        val raw = runSessionQuery(engine, prompt)
+        log("Raw response: ${raw.take(260).replace('\n', ' ')}")
         var results = parseCandidates(raw, rejectedWords)
 
-        // If the small phone model returned fewer than 3 options, ask once more for more words
+        // If fewer than 3 valid words were returned, ask once more cleanly
         if (results.size < 3) {
             val already = (rejectedWords + results.map { it.word }).distinct()
             val needed = 3 - results.size
             val retryPrompt = buildString {
-                appendLine("Give $needed more common everyday English words matching this clue (do NOT repeat: ${already.joinToString(", ")}).")
-                appendLine("Format each line as: 1. Word | emoji | short meaning")
-                appendLine("Clue: $userClues")
-                append("1.")
+                appendLine("Give $needed more real, common everyday English words for this clue. Do NOT repeat: ${already.joinToString(", ")}.")
+                appendLine("Reply ONLY with numbered lines: 1. Word | emoji | short meaning")
+                append("Clue: $userClues")
             }
-            val retryRaw = "1." + engine.generateResponse(retryPrompt)
-            log("Retry response: ${retryRaw.take(180).replace('\n', ' ')}")
+            val retryRaw = runSessionQuery(engine, retryPrompt)
+            log("Retry response: ${retryRaw.take(200).replace('\n', ' ')}")
             val extra = parseCandidates(retryRaw, already)
             results = (results + extra).distinctBy { it.word.lowercase() }.take(3)
         }
