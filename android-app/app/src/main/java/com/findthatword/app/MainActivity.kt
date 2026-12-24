@@ -154,6 +154,32 @@ fun FindThatWordScreen(
     var downloadStatus by remember { mutableStateOf("") }
     var personalNames by remember { mutableStateOf(loadNames(prefs)) }
 
+    // Automatic GitHub Releases update check for Android
+    var availableUpdate by remember { mutableStateOf<AvailableApkUpdate?>(null) }
+    var isUpdatingApp by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableIntStateOf(0) }
+    var updateCheckMsg by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        availableUpdate = AppUpdater.checkForUpdate(context)
+    }
+
+    fun triggerAppUpdate(upd: AvailableApkUpdate) {
+        if (isUpdatingApp) return
+        isUpdatingApp = true
+        updateProgress = 0
+        scope.launch {
+            try {
+                AppUpdater.downloadAndInstall(context, upd) { pct -> updateProgress = pct }
+            } catch (e: Exception) {
+                wordEngine.log("APK update failed: ${e.message}")
+                notice = e.message ?: "Update failed — check Wi-Fi and try again."
+            } finally {
+                isUpdatingApp = false
+            }
+        }
+    }
+
     val accumulatedTranscript = remember { StringBuilder() }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
@@ -348,6 +374,28 @@ fun FindThatWordScreen(
                     Box(contentAlignment = Alignment.Center) {
                         Text("⚙️", fontSize = 20.sp)
                     }
+                }
+            }
+
+            // Quiet 1-tap update banner (shown only when a newer GitHub Release exists)
+            availableUpdate?.let { upd ->
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    onClick = { triggerAppUpdate(upd) },
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFFE3F2EF),
+                    border = BorderStroke(1.5.dp, SagePrimary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (isUpdatingApp) "Downloading update (${updateProgress}%)..."
+                        else "Update available (v${upd.version}) — Tap to update",
+                        color = SagePrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 9.dp, horizontal = 14.dp)
+                    )
                 }
             }
 
@@ -922,14 +970,42 @@ fun FindThatWordScreen(
                                 Text("Send Report", fontWeight = FontWeight.Bold)
                             }
                         }
-                        TextButton(
-                            onClick = {
-                                val url = "https://github.com/jonahpc/find-that-word/releases/latest"
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Check for App Updates (GitHub)", color = SagePrimary, fontWeight = FontWeight.Bold)
+                        val updNow = availableUpdate
+                        if (updNow != null) {
+                            Button(
+                                onClick = { triggerAppUpdate(updNow) },
+                                enabled = !isUpdatingApp,
+                                colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (isUpdatingApp) "Downloading v${updNow.version} (${updateProgress}%)..."
+                                    else "Install Update v${updNow.version}",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    updateCheckMsg = "Checking..."
+                                    scope.launch {
+                                        val found = AppUpdater.checkForUpdate(context)
+                                        availableUpdate = found
+                                        updateCheckMsg = if (found != null) {
+                                            "Update v${found.version} ready!"
+                                        } else {
+                                            "Up to date (v${AppUpdater.currentVersionName(context)})"
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    updateCheckMsg.ifBlank { "Check for App Updates (v${AppUpdater.currentVersionName(context)})" },
+                                    color = SagePrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
