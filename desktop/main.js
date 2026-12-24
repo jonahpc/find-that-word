@@ -308,6 +308,7 @@ async function checkBundledPython(backendDir) {
           PYTHONHOME: bundledHome,
           PYTHONPATH: bundledSitePackages,
           PYTHONNOUSERSITE: '1',
+          PYTHONDONTWRITEBYTECODE: '1',
         },
       }
     );

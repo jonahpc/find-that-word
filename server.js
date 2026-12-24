@@ -117,6 +117,7 @@ async function ensureAudioWorker() {
     if (process.env.VERIFIED_PYTHON_PATH) {
       extraEnv.PYTHONPATH = process.env.VERIFIED_PYTHON_PATH;
       extraEnv.PYTHONNOUSERSITE = '1';
+      extraEnv.PYTHONDONTWRITEBYTECODE = '1';
     }
     writeLog('info', `Using verified Python from launcher: ${pythonBin}`);
   } else if (fs.existsSync(bundledPython) && fs.existsSync(bundledSitePackages)) {
@@ -124,6 +125,7 @@ async function ensureAudioWorker() {
     extraEnv.PYTHONHOME = path.join(bundledRoot, 'python');
     extraEnv.PYTHONPATH = bundledSitePackages;
     extraEnv.PYTHONNOUSERSITE = '1';
+    extraEnv.PYTHONDONTWRITEBYTECODE = '1';
     writeLog('info', `Using bundled Python: ${pythonBin}`);
   } else {
     // 2. Fallback to DATA_DIR/.venv or dev .venv

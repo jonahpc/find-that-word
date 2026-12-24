@@ -6,14 +6,12 @@ Describe the word you're looking for in your own words — take as long as you n
 
 ## Download & Install
 
-### Option 1 — Mac via Terminal (fastest, pulls directly from GitHub)
-Downloads only the lightweight code from GitHub and pulls the local AI model (`gemma3:4b`) directly via Ollama:
+### Option 1 — Mac one-line install (fastest, installs the real Mac app into Applications)
+Downloads and installs **Find That Word.app** straight into **Applications** with zero Gatekeeper warnings:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jonahpc/find-that-word/main/install.sh | bash
 ```
-
-Then double-click **`Find That Word.command`** on your Desktop (it auto-updates from GitHub whenever you're online).
 
 ### Option 2 — Click-to-Download Installers (Mac `.dmg` & Android `.apk`)
 Go to the [**Latest Release**](https://github.com/jonahpc/find-that-word/releases/latest) page:
