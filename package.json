@@ -1,8 +1,8 @@
 {
   "name": "find-that-word",
-  "version": "1.0.0",
+  "version": "1.0.8",
   "type": "module",
-  "description": "A calm, voice-first word-finding buddy for people with logopenic PPA and aphasia, powered by OpenAI.",
+  "description": "A calm, 100% local and private word-finding app for people with aphasia.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

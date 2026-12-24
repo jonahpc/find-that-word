@@ -1,45 +1,57 @@
 # Find That Word
 
-A calm, voice-first word-finding buddy designed for people living with **logopenic Primary Progressive Aphasia (lvPPA)** and Alzheimer's disease.
+A calm, free, 100% offline word-finding app designed for people with **aphasia**.
 
-## Why it's designed this way
-- **Patient listening (never cuts off mid-pause):** Tap once to start talking, pause as long as needed while searching for clues, and tap **"I'm Done"** when ready.
-- **Short, big, visual answers:** Shows **1 to 3 large, high-contrast word cards** and reads them aloud calmly instead of overwhelming paragraphs.
-- **Two modes built in:**
-  - **Quick Help (Support Buddy):** Suggests the best word matches right away so they don't feel stuck mid-conversation.
-  - **Gentle Hints (Speech Therapist style):** Walks through evidence-based cueing (meaning hint → starting sound → starting syllable) with a zero-pressure **"Show me the word"** button at any step.
-- **My World (Personal Dictionary):** Family members can add names of children, doctors, pets, and favorite places in **Family Setup** — the app checks this list first and also passes those names to Whisper so names are heard accurately.
-- **Works immediately with zero installs:** Runs in **Built-in Demo Mode** out of the box, and switches to **Live ChatGPT + Whisper + Natural Voice** the moment you add an OpenAI API key.
+Describe the word you're looking for in your own words — take as long as you need, pause freely — and Find That Word suggests **1 to 3 everyday words** with big cards and natural spoken playback. Everything runs privately on your own device with no accounts, no subscriptions, and no cloud uploads.
 
-## Quick Start
+## Download
 
-Requires Node.js 18 or newer (no `npm install` needed).
+Go to the [**Latest Release**](https://github.com/jonahpc/find-that-word/releases/latest) page and download the installer for your device:
+
+- **Mac (Apple Silicon — M1/M2/M3/M4, 2020 or newer):** `Find-That-Word-...-Mac-Apple-Silicon.dmg`
+- **Mac (older Intel Mac):** `Find-That-Word-...-Mac-Intel.dmg`
+- **Android (phone or tablet):** `Find-That-Word-...-Android.apk`
+
+## Install
+
+### Mac
+1. Open the downloaded `.dmg` file and drag **Find That Word** into **Applications**.
+2. Open **Applications**, right-click **Find That Word**, and click **Open** (macOS asks once for apps downloaded outside the App Store).
+3. On first launch, follow the one-time setup prompt to install free local [Ollama](https://ollama.com) (the private on-device AI engine).
+4. Allow **Microphone** access when asked.
+
+### Android
+1. Download the `.apk` file on your Android device and tap it to install (tap **Allow from this source** if prompted).
+2. Open **Find That Word** and tap the one-time **Download offline AI** button (downloads the free local language model once).
+3. Allow **Microphone** access when asked.
+
+## Designed for Aphasia
+
+- **Patient listening:** Tap **Talk**, pause as long as you need while searching for words, and tap **Done** when ready — it never cuts you off mid-pause.
+- **Calm, uncluttered screen:** Large buttons, no live scrolling transcript while speaking, and no distracting follow-up questions.
+- **1 to 3 big word cards:** Tap any word to hear it aloud, tap **Close** to see 3 closer words right away, or tap **That's it** when you find your word.
+- **Personal Names:** Add family members, friends, doctors, pets, and favorite places in **⚙️ → Names** so they are recognized accurately.
+- **100% private & free:** Speech recognition, text-to-speech, and word-finding all run locally on your Mac or Android device.
+
+## For Developers
+
+### Run locally (Mac)
+Requires Node.js 18+, Python 3.12+, and [Ollama](https://ollama.com) with `gemma3:4b`:
 
 ```bash
-cd /Users/jp38/.gemini/antigravity/scratch/find-that-word
+git clone https://github.com/jonahpc/find-that-word.git
+cd find-that-word
+ollama pull gemma3:4b
 npm start
 ```
 
-Then open **http://localhost:3000** in your browser.
+Open `http://localhost:3000` in your browser, or run the Electron app:
 
-## Connecting ChatGPT (OpenAI)
+```bash
+cd desktop
+npm install
+npm start
+```
 
-1. Get an API key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys).
-2. Either:
-   - Tap **⚙️ Family** in the top-right corner of the app, paste your key under **ChatGPT (OpenAI) Connection**, and tap **Save Connection**, **OR**
-   - Copy `.env.example` to `.env` and set `OPENAI_API_KEY=sk-...`, then restart `npm start`.
-
-## Trying It on an Android Phone
-
-1. Because Android Chrome requires **HTTPS** to allow microphone access on a phone (other than `localhost`), the easiest way to test voice on an Android phone right away is to expose your running server with a free HTTPS tunnel, such as:
-   ```bash
-   npx cloudflared tunnel --url http://localhost:3000
-   ```
-   (Or deploy this folder to any Node host like Render, Railway, or Fly.io for a permanent private HTTPS link.)
-2. Open that `https://...` link in **Chrome on Android**.
-3. Tap Chrome's menu (**⋮**) → **Add to Home screen** → **Install**.
-4. It now opens full-screen from the Android home screen just like a native app!
-
-## Wrapping into a Native Android APK Later
-
-Once you're happy with the experience, you can package `public/` directly into a native Android app with **Capacitor** (pointing API calls to your hosted backend URL) without rewriting the interface.
+### Build Mac & Android Releases
+Pushing a version tag (e.g., `v1.0.8`) triggers GitHub Actions to build both Mac `.dmg` installers and the Android `.apk` and automatically publish them to **Releases**.

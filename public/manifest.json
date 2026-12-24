@@ -1,7 +1,7 @@
 {
   "name": "Find That Word",
   "short_name": "Find Word",
-  "description": "A calm, patient word-finding buddy for people with aphasia and logopenic PPA.",
+  "description": "A calm, local, private word-finding app for people with aphasia.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

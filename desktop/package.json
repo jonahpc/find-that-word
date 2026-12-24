@@ -1,8 +1,8 @@
 {
   "name": "find-that-word-desktop",
   "productName": "Find That Word",
-  "version": "1.0.7",
-  "description": "A calm, 100% local & private word-finding buddy for aphasia and logopenic PPA.",
+  "version": "1.0.8",
+  "description": "A calm, 100% local & private word-finding app for people with aphasia.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

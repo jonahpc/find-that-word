@@ -1,9 +1,13 @@
-name: Build Mac, Windows, and Android Installers
+name: Build and Release Mac & Android
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build-mac:
@@ -13,32 +17,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Build Mac DMG
+      - name: Build Mac DMGs (Apple Silicon & Intel)
         working-directory: desktop
         run: |
           npm install
           npm run build:mac
+      - name: Prepare cleanly named Mac DMG assets
+        run: |
+          mkdir -p release-mac
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          cp "dist/Find That Word-${VERSION}-arm64.dmg" "release-mac/Find-That-Word-${VERSION}-Mac-Apple-Silicon.dmg"
+          cp "dist/Find That Word-${VERSION}.dmg" "release-mac/Find-That-Word-${VERSION}-Mac-Intel.dmg"
+          ls -lh release-mac
       - uses: actions/upload-artifact@v4
         with:
           name: Find-That-Word-Mac
-          path: dist/*.dmg
-
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Build Windows EXE
-        working-directory: desktop
-        run: |
-          npm install
-          npm run build:win
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Find-That-Word-Windows
-          path: dist/*.exe
+          path: release-mac/*.dmg
 
   build-android:
     runs-on: ubuntu-latest
@@ -54,7 +48,39 @@ jobs:
       - name: Build Android APK
         working-directory: android-app
         run: gradle assembleRelease
+      - name: Prepare cleanly named Android APK asset
+        run: |
+          mkdir -p release-android
+          VERSION=$(node -p "require('./desktop/package.json').version")
+          cp android-app/app/build/outputs/apk/release/app-release.apk "release-android/Find-That-Word-${VERSION}-Android.apk"
+          ls -lh release-android
       - uses: actions/upload-artifact@v4
         with:
           name: Find-That-Word-Android
-          path: android-app/app/build/outputs/apk/release/*.apk
+          path: release-android/*.apk
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-mac, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: List release assets
+        run: ls -lh release-assets
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Find That Word ${{ github.ref_name }}"
+          make_latest: true
+          body: |
+            ## Downloads
+
+            - **Mac (Apple Silicon — M1/M2/M3/M4, 2020+):** `Find-That-Word-*-Mac-Apple-Silicon.dmg`
+            - **Mac (older Intel Mac):** `Find-That-Word-*-Mac-Intel.dmg`
+            - **Android (phone or tablet):** `Find-That-Word-*-Android.apk`
+
+            See the [README](https://github.com/jonahpc/find-that-word#install) for step-by-step installation instructions.
+          files: release-assets/*
