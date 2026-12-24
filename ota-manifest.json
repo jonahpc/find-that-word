@@ -1,0 +1,15 @@
+{
+  "version": "1.0.7",
+  "repo": "jonahpc/find-that-word",
+  "files": [
+    "server.js",
+    "local_audio.py",
+    "package.json",
+    "public/index.html",
+    "public/styles.css",
+    "public/app.js",
+    "public/manifest.json",
+    "public/sw.js",
+    "public/icon.svg"
+  ]
+}

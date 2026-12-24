@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2A7B6F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Find That Word</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Top Bar: settings icon only -->
+    <header class="top-bar top-bar-end">
+      <button id="openSetupBtn" class="icon-trigger" type="button" aria-label="Settings" title="Settings">
+        ⚙️
+      </button>
+    </header>
+
+    <!-- Error Notice (hidden unless needed) -->
+    <div id="noticeBanner" class="notice-banner hidden" role="status" aria-live="polite">
+      <span id="noticeText"></span>
+      <div class="inline-row">
+        <button id="noticeCopyLogBtn" class="notice-log-btn hidden" type="button">Copy Logs</button>
+        <button id="noticeReportBugBtn" class="notice-log-btn hidden" type="button">Send Error Report</button>
+      </div>
+    </div>
+
+    <!-- Shown ONLY if local AI is not running yet -->
+    <button id="demoConnectBtn" class="demo-connect-pill hidden" type="button">
+      Local AI not running — Tap for Settings
+    </button>
+
+    <!-- MAIN STAGES -->
+    <main class="main-stage">
+
+      <!-- STAGE 1: TALK -->
+      <section id="stageTalk" class="stage stage-center">
+        <div class="talk-stack">
+          <button id="talkBtn" class="steady-talk-btn" type="button" aria-pressed="false">
+            <span id="micIcon" class="btn-icon" aria-hidden="true">🎤</span>
+            <span id="micLabel">Talk</span>
+          </button>
+
+          <div id="voiceOrb" class="voice-orb" aria-hidden="true">
+            <span class="mic-aura"></span>
+            <span class="mic-ring"></span>
+            <span id="orbIdleIcon" class="orb-idle-icon">🎙️</span>
+            <span id="voiceBars" class="voice-bars hidden">
+              <span></span><span></span><span></span><span></span><span></span>
+            </span>
+          </div>
+
+          <button id="cancelTalkBtn" class="text-link-btn hidden" type="button">Cancel</button>
+        </div>
+
+        <div class="type-section">
+          <button id="toggleTypeBtn" class="quiet-pill-btn" type="button">
+            ⌨️ Type
+          </button>
+          <form id="typeForm" class="type-form hidden">
+            <label for="clueInput" class="sr-only">Describe the word</label>
+            <textarea
+              id="clueInput"
+              class="clue-input"
+              rows="2"
+              placeholder="Describe the word..."
+            ></textarea>
+            <button type="submit" class="primary-btn full-width">Find</button>
+          </form>
+        </div>
+
+        <button id="startFreshFromTalkBtn" class="ghost-btn full-width hidden" type="button">
+          Start over
+        </button>
+      </section>
+
+      <!-- STAGE 2: THINKING -->
+      <section id="stageLoading" class="stage stage-center hidden" aria-live="polite">
+        <div class="thinking-card">
+          <div class="thinking-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- STAGE 3: WORD CARDS -->
+      <section id="stageResults" class="stage hidden">
+        <div class="results-header results-header-end">
+          <button id="replayReplyBtn" class="icon-circle-btn" type="button" aria-label="Read aloud">
+            🔊
+          </button>
+        </div>
+
+        <div id="wordCardsContainer" class="word-cards"></div>
+
+        <div class="action-stack">
+          <button id="addMoreClueBtn" class="secondary-btn full-width" type="button">
+            Add clue
+          </button>
+          <button id="startFreshBtn" class="ghost-btn full-width" type="button">
+            Start over
+          </button>
+        </div>
+      </section>
+
+      <!-- STAGE 4: FOUND WORD -->
+      <section id="stageFound" class="stage stage-center hidden">
+        <div class="found-card">
+          <div id="foundEmoji" class="found-emoji" aria-hidden="true"></div>
+          <div id="foundWord" class="found-word"></div>
+          <button id="foundSpeakBtn" class="primary-btn full-width" type="button">
+            🔊 Say it
+          </button>
+        </div>
+
+        <div class="action-stack">
+          <button id="findAnotherBtn" class="secondary-btn full-width" type="button">
+            New word
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- SIMPLE 3-TAB SETTINGS SHEET -->
+  <div id="setupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="setupTitle">Settings</h2>
+        <button id="closeSetupBtn" class="close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="sheet-tabs" role="tablist">
+        <button class="sheet-tab active" data-tab="voice" type="button" role="tab" aria-selected="true">Voice</button>
+        <button class="sheet-tab" data-tab="people" type="button" role="tab" aria-selected="false">Names</button>
+        <button class="sheet-tab" data-tab="ai" type="button" role="tab" aria-selected="false">AI</button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- TAB 1: VOICE -->
+        <div id="tabVoice" class="tab-panel">
+          <div id="localVoiceBlock" class="panel-group hidden">
+            <label for="localVoiceSelect" class="field-label">Voice (Local & Offline)</label>
+            <div class="inline-row">
+              <select id="localVoiceSelect" class="text-input">
+                <option value="af_heart">Heart — Warm & natural</option>
+                <option value="af_bella">Bella — Soft & gentle</option>
+                <option value="af_sarah">Sarah — Warm & steady</option>
+                <option value="af_nicole">Nicole — Calm & clear</option>
+                <option value="am_michael">Michael — Warm male</option>
+                <option value="bf_emma">Emma — Warm British</option>
+              </select>
+              <button id="testLocalVoiceBtn" type="button" class="small-primary-btn">🔊 Test</button>
+            </div>
+          </div>
+
+          <div id="openaiVoiceBlock" class="panel-group hidden">
+            <label for="apiVoiceSelect" class="field-label">OpenAI Voice</label>
+            <div class="inline-row">
+              <select id="apiVoiceSelect" class="text-input">
+                <option value="coral">Coral — Warm & natural</option>
+                <option value="nova">Nova — Friendly & clear</option>
+                <option value="sage">Sage — Calm & gentle</option>
+                <option value="shimmer">Shimmer — Soft</option>
+                <option value="alloy">Alloy — Balanced</option>
+                <option value="echo">Echo — Warm lower voice</option>
+              </select>
+              <button id="testOpenAIVoiceBtn" type="button" class="small-primary-btn">🔊 Test</button>
+            </div>
+          </div>
+
+          <div id="deviceVoiceBlock" class="panel-group">
+            <label for="deviceVoiceSelect" class="field-label">Device Voice</label>
+            <div class="inline-row">
+              <select id="deviceVoiceSelect" class="text-input"></select>
+              <button id="testDeviceVoiceBtn" type="button" class="small-primary-btn">🔊 Test</button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="field-label">Speed</div>
+            <div class="pill-group" id="speedPills">
+              <button type="button" class="choice-pill" data-speed="0.82">Slow</button>
+              <button type="button" class="choice-pill active" data-speed="0.93">Normal</button>
+              <button type="button" class="choice-pill" data-speed="1.05">Faster</button>
+            </div>
+          </div>
+
+          <label class="setting-row">
+            <span>Read words aloud automatically</span>
+            <input id="prefAutoSpeak" type="checkbox" checked />
+          </label>
+        </div>
+
+        <!-- TAB 2: NAMES -->
+        <div id="tabPeople" class="tab-panel hidden">
+          <p class="tiny-note">Add family names, doctors, pets, or places so the app recognizes them.</p>
+
+          <form id="personalForm" class="stack-form">
+            <input id="personalName" class="text-input" type="text" placeholder="Name (e.g. Sarah, Dr. Patel)" required />
+            <input id="personalClues" class="text-input" type="text" placeholder="Short clue (e.g. daughter in Chicago)" required />
+            <button type="submit" class="small-primary-btn full-width">+ Add Name</button>
+          </form>
+
+          <ul id="personalList" class="personal-list"></ul>
+        </div>
+
+        <!-- TAB 3: AI ENGINE -->
+        <div id="tabAi" class="tab-panel hidden">
+          <div id="apiStatusPill" class="api-status-pill">Checking...</div>
+          <p id="localStackSummary" class="tiny-note"></p>
+
+          <div id="ollamaModelGroup" class="panel-group hidden">
+            <label for="ollamaModelSelect" class="field-label">Local Model (Ollama)</label>
+            <select id="ollamaModelSelect" class="text-input"></select>
+          </div>
+
+          <details class="optional-cloud">
+            <summary class="field-label" style="cursor:pointer;">Optional: Cloud OpenAI API</summary>
+            <form id="apiConfigForm" class="stack-form" style="margin-top:10px;">
+              <input id="apiKeyInput" class="text-input" type="password" autocomplete="off" placeholder="sk-..." />
+              <select id="apiModelSelect" class="text-input">
+                <option value="gpt-4o-mini">gpt-4o-mini</option>
+                <option value="gpt-4o">gpt-4o</option>
+              </select>
+              <div class="inline-row">
+                <button type="submit" class="small-primary-btn">Use OpenAI</button>
+                <button id="useLocalBtn" type="button" class="small-ghost-btn">Use Local (Free)</button>
+              </div>
+              <div id="apiSaveMsg" class="save-msg"></div>
+            </form>
+          </details>
+
+          <div id="insecureContextNote" class="warning-box hidden">
+            <strong>Phone mic note:</strong> Mobile browsers need HTTPS for the mic.
+          </div>
+
+          <div id="historyBlock" class="panel-group hidden">
+            <div class="section-header-row">
+              <span class="field-label">Recent Words</span>
+              <button id="clearHistoryBtn" type="button" class="text-link-btn small">Clear</button>
+            </div>
+            <ul id="historyList" class="history-list"></ul>
+          </div>
+
+          <div class="panel-group">
+            <div class="section-header-row">
+              <span id="appVersionLabel" class="field-label">Diagnostics & Logs</span>
+              <div class="inline-row">
+                <button id="refreshLogsBtn" type="button" class="text-link-btn small">Refresh</button>
+                <button id="copyLogsUiBtn" type="button" class="small-ghost-btn compact-btn">Copy</button>
+                <button id="reportBugUiBtn" type="button" class="small-primary-btn compact-btn">Send Report</button>
+                <button id="openLogsFolderBtn" type="button" class="small-ghost-btn compact-btn hidden">Folder</button>
+              </div>
+            </div>
+            <pre id="logsViewer" class="logs-viewer">Loading logs...</pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

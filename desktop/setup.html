@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Find That Word</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #FAF7F2;
+      color: #1B262C;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: #FFFFFF;
+      border: 1.5px solid #E2DBD0;
+      border-radius: 24px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 8px 28px rgba(27, 38, 44, 0.08);
+    }
+    .icon {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 16px;
+      border-radius: 20px;
+      background: #2A7B6F;
+      color: #FFFFFF;
+      font-size: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    p {
+      margin: 0 0 20px;
+      font-size: 16px;
+      line-height: 1.45;
+      color: #53646E;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 10px;
+      background: #F3EFE8;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 15%;
+      background: #2A7B6F;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .step-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: #2A7B6F;
+      min-height: 20px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-primary {
+      background: #2A7B6F;
+      color: #FFFFFF;
+    }
+    .btn-secondary {
+      background: #F3EFE8;
+      color: #1B262C;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">💬</div>
+    <h1 id="title">Starting up...</h1>
+    <p id="desc">Setting up your private offline helper. This only happens once.</p>
+
+    <div id="progressArea">
+      <div class="bar-wrap"><div id="barFill" class="bar-fill"></div></div>
+      <div id="stepText" class="step-text">Checking local AI...</div>
+    </div>
+
+    <div id="actionArea" class="hidden">
+      <button id="installOllamaBtn" class="btn btn-primary hidden" type="button">
+        Download Free Ollama App
+      </button>
+      <button id="retryBtn" class="btn btn-secondary" type="button">
+        I installed it — Continue
+      </button>
+      <button id="copyLogsBtn" class="btn btn-secondary hidden" type="button">
+        Copy Debug Logs
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('desc');
+    const barFill = document.getElementById('barFill');
+    const stepText = document.getElementById('stepText');
+    const progressArea = document.getElementById('progressArea');
+    const actionArea = document.getElementById('actionArea');
+    const installOllamaBtn = document.getElementById('installOllamaBtn');
+    const retryBtn = document.getElementById('retryBtn');
+    const copyLogsBtn = document.getElementById('copyLogsBtn');
+
+    window.ftwSetup.onStatus((status) => {
+      if (status.title) titleEl.textContent = status.title;
+      if (status.desc) descEl.textContent = status.desc;
+      if (typeof status.percent === 'number') {
+        barFill.style.width = `${Math.max(5, Math.min(100, status.percent))}%`;
+      }
+      if (status.step) stepText.textContent = status.step;
+
+      const needsAction = Boolean(status.needsOllama || status.error);
+      progressArea.classList.toggle('hidden', needsAction);
+      actionArea.classList.toggle('hidden', !needsAction);
+      installOllamaBtn.classList.toggle('hidden', !status.needsOllama);
+      copyLogsBtn.classList.toggle('hidden', !status.error);
+      retryBtn.textContent = status.needsOllama ? 'I installed it — Continue' : 'Try Again';
+    });
+
+    copyLogsBtn.addEventListener('click', async () => {
+      await window.ftwSetup.copyLogs();
+      copyLogsBtn.textContent = 'Copied! Paste it in chat';
+      setTimeout(() => { copyLogsBtn.textContent = 'Copy Debug Logs'; }, 2500);
+    });
+
+    installOllamaBtn.addEventListener('click', () => {
+      window.ftwSetup.openExternal('https://ollama.com/download');
+    });
+
+    retryBtn.addEventListener('click', () => {
+      progressArea.classList.remove('hidden');
+      actionArea.classList.add('hidden');
+      window.ftwSetup.retry();
+    });
+  </script>
+</body>
+</html>

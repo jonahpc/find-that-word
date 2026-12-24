@@ -1,0 +1,24 @@
+# Local secrets & user data
+.env
+*.log
+
+# Local Python & downloaded AI model weights
+.venv/
+models/
+__pycache__/
+*.pyc
+
+# Desktop build artifacts & caches
+dist/
+desktop/node_modules/
+desktop/bundled-python-*
+desktop/.bundle-tools/
+
+# Android build outputs
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+
+# macOS clutter
+.DS_Store

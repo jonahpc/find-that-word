@@ -1,0 +1,90 @@
+{
+  "name": "find-that-word-desktop",
+  "productName": "Find That Word",
+  "version": "1.0.7",
+  "description": "A calm, 100% local & private word-finding buddy for aphasia and logopenic PPA.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "bundle:python": "node scripts/prepare-bundled-python.mjs",
+    "build:mac": "node scripts/prepare-bundled-python.mjs mac-arm64 mac-x64 && electron-builder --mac",
+    "build:win": "node scripts/prepare-bundled-python.mjs win-x64 && electron-builder --win",
+    "build:all": "node scripts/prepare-bundled-python.mjs mac-arm64 mac-x64 win-x64 && electron-builder --mac --win"
+  },
+  "build": {
+    "appId": "com.findthatword.app",
+    "productName": "Find That Word",
+    "directories": {
+      "output": "../dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "setup.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../server.js",
+        "to": "app-backend/server.js"
+      },
+      {
+        "from": "../package.json",
+        "to": "app-backend/package.json"
+      },
+      {
+        "from": "../local_audio.py",
+        "to": "app-backend/local_audio.py"
+      },
+      {
+        "from": "../requirements.txt",
+        "to": "app-backend/requirements.txt"
+      },
+      {
+        "from": "bundled-python-${os}-${arch}",
+        "to": "app-backend/bundled-python"
+      },
+      {
+        "from": "../public",
+        "to": "app-backend/public"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.medical",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        }
+      ],
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Find That Word uses the microphone so you can describe the word you are looking for."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}
