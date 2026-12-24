@@ -1,4 +1,4 @@
-const CACHE_NAME = 'find-that-word-v12';
+const CACHE_NAME = 'find-that-word-v13';
 const SHELL_FILES = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

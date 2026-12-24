@@ -137,6 +137,8 @@ const el = {
   toggleTypeBtn: document.getElementById('toggleTypeBtn'),
   typeForm: document.getElementById('typeForm'),
   clueInput: document.getElementById('clueInput'),
+  guideStart: document.getElementById('guideStart'),
+  guideStop: document.getElementById('guideStop'),
   startFreshFromTalkBtn: document.getElementById('startFreshFromTalkBtn'),
 
   replayReplyBtn: document.getElementById('replayReplyBtn'),
@@ -347,6 +349,11 @@ function setListeningUI(listening) {
   el.micIcon.textContent = listening ? '✓' : '🎤';
   el.micLabel.textContent = listening ? 'Done' : 'Talk';
   el.cancelTalkBtn.classList.toggle('hidden', !listening);
+  if (el.guideStart) el.guideStart.classList.toggle('active', !listening);
+  if (el.guideStop) {
+    el.guideStop.classList.toggle('active', listening);
+    el.guideStop.classList.toggle('stop-active', listening);
+  }
 }
 
 function stopVoiceMeter() {

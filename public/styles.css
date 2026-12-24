@@ -53,7 +53,7 @@ html, body {
   max-width: 500px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  padding: max(12px, env(safe-area-inset-top)) 18px max(16px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
 }
@@ -63,7 +63,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 8px;
+  padding-bottom: 4px;
 }
 
 .top-bar-end {
@@ -420,6 +420,58 @@ html, body {
   cursor: pointer;
 }
 
+/* Brief Talk / Stop Reminder Below Type */
+.talk-guide {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.guide-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--ink-muted);
+  opacity: 0.72;
+  padding: 6px 12px;
+  border-radius: 12px;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.guide-step.active {
+  opacity: 1;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.guide-step.stop-active {
+  opacity: 1;
+  color: #8E251F;
+  background: var(--danger-soft);
+  border: 1px solid #E8B9B5;
+}
+
+.guide-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.guide-dot.green {
+  background: var(--primary);
+}
+
+.guide-dot.red {
+  background: #C4473E;
+}
+
 .text-link-btn {
   background: transparent;
   border: none;
@@ -524,12 +576,16 @@ html, body {
   cursor: pointer;
 }
 
-/* Results / Word Cards */
+/* Results / Word Cards — sized to fit all 3 options + actions with zero scrolling */
+#stageResults {
+  gap: 10px;
+}
+
 .results-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .results-header-end {
@@ -537,13 +593,13 @@ html, body {
 }
 
 .icon-circle-btn {
-  width: 48px;
-  height: 48px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 2px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface);
-  font-size: 22px;
+  font-size: 18px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -553,18 +609,18 @@ html, body {
 .word-cards {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .word-card {
   background: var(--surface);
-  border: 2.5px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 18px;
-  box-shadow: var(--shadow);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  padding: 11px 14px;
+  box-shadow: 0 4px 12px rgba(27, 38, 44, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 9px;
 }
 
 .word-card.speaking {
@@ -575,16 +631,16 @@ html, body {
 .word-card-top {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   cursor: pointer;
 }
 
 .word-emoji {
-  font-size: 42px;
+  font-size: 30px;
   line-height: 1;
-  width: 58px;
-  height: 58px;
-  border-radius: 16px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
   background: var(--surface-soft);
   display: flex;
   align-items: center;
@@ -598,7 +654,7 @@ html, body {
 }
 
 .word-title {
-  font-size: 32px;
+  font-size: 25px;
   font-weight: 800;
   line-height: 1.15;
   color: var(--ink);
@@ -606,15 +662,16 @@ html, body {
 }
 
 .word-meaning {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--ink-muted);
-  margin-top: 3px;
+  margin-top: 2px;
+  line-height: 1.25;
 }
 
 .word-card-actions {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .close-pill {
@@ -628,13 +685,13 @@ html, body {
 }
 
 .word-hear-chip {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
   border: 1.5px solid var(--border);
   background: var(--surface-soft);
-  font-size: 20px;
+  font-size: 17px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -644,9 +701,9 @@ html, body {
   background: var(--amber-soft);
   color: #6B4110;
   border: 2px solid #E5C185;
-  border-radius: var(--radius-md);
-  padding: 13px 10px;
-  font-size: 18px;
+  border-radius: 12px;
+  padding: 9px 10px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -659,9 +716,9 @@ html, body {
   background: var(--primary);
   color: #FFFFFF;
   border: none;
-  border-radius: var(--radius-md);
-  padding: 13px 12px;
-  font-size: 19px;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 17px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -713,7 +770,18 @@ html, body {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
+}
+
+#stageResults .secondary-btn {
+  padding: 11px 16px;
+  font-size: 17px;
+  border-radius: 13px;
+}
+
+#stageResults .ghost-btn {
+  padding: 7px 14px;
+  font-size: 16px;
 }
 
 .full-width {

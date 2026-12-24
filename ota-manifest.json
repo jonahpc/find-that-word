@@ -1,5 +1,5 @@
 {
-  "version": "1.0.10",
+  "version": "1.0.14",
   "repo": "jonahpc/find-that-word",
   "files": [
     "server.js",
