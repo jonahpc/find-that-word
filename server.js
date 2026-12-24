@@ -13,7 +13,7 @@ const ENV_PATH = path.join(DATA_DIR, '.env');
 const LOG_FILE = process.env.APP_LOG_FILE || path.join(DATA_DIR, 'logs', 'app.log');
 fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
 
-const APP_VERSION = process.env.APP_VERSION || '1.0.9';
+const APP_VERSION = process.env.APP_VERSION || '1.0.10';
 const GITHUB_REPO = process.env.GITHUB_REPO || 'jonahpc/find-that-word';
 const logBuffer = [];
 

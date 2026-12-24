@@ -1,6 +1,6 @@
 {
   "name": "find-that-word",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "type": "module",
   "description": "A calm, 100% local and private word-finding app for people with aphasia.",
   "main": "server.js",

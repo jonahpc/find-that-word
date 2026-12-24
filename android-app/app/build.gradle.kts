@@ -12,8 +12,8 @@ android {
         applicationId = "com.findthatword.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.9"
+        versionCode = 4
+        versionName = "1.0.10"
     }
 
     buildTypes {
@@ -47,6 +47,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // On-device offline Gemma LLM via Google MediaPipe
-    implementation("com.google.mediapipe:tasks-genai:0.10.22")
+    // On-device offline LLM via Google MediaPipe (0.10.35 supports modern multi-prefill-seq CPU/GPU models)
+    implementation("com.google.mediapipe:tasks-genai:0.10.35")
 }

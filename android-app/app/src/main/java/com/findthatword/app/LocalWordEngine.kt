@@ -133,14 +133,26 @@ class LocalWordEngine(private val context: Context) {
             "Offline AI brain not downloaded yet."
         }
         log("Loading MediaPipe LlmInference from ${modelFile.name}...")
-        val options = LlmInference.LlmInferenceOptions.builder()
-            .setModelPath(modelFile.absolutePath)
-            .setMaxTokens(256)
-            .build()
-        return LlmInference.createFromOptions(context, options).also {
-            llm = it
-            log("Offline AI brain loaded OK.")
+        val backends = listOf(LlmInference.Backend.CPU, LlmInference.Backend.GPU)
+        var lastError: Throwable? = null
+        for (backend in backends) {
+            try {
+                log("Trying MediaPipe backend: $backend")
+                val options = LlmInference.LlmInferenceOptions.builder()
+                    .setModelPath(modelFile.absolutePath)
+                    .setMaxTokens(1024)
+                    .setPreferredBackend(backend)
+                    .build()
+                return LlmInference.createFromOptions(context, options).also {
+                    llm = it
+                    log("Offline AI brain loaded OK on $backend.")
+                }
+            } catch (t: Throwable) {
+                log("Backend $backend failed: ${t.message}")
+                lastError = t
+            }
         }
+        throw IllegalStateException(lastError?.message ?: "Could not load offline AI model.", lastError)
     }
 
     suspend fun findWords(
@@ -198,7 +210,12 @@ class LocalWordEngine(private val context: Context) {
             return emptyList()
         }
         val slice = raw.substring(start, end + 1)
-        val arr = JSONArray(slice)
+        val arr = try {
+            JSONArray(slice)
+        } catch (e: Exception) {
+            log("JSON parse failed: ${e.message} | raw=${raw.take(160)}")
+            return emptyList()
+        }
         val result = mutableListOf<WordCandidate>()
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: continue
