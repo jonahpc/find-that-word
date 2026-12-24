@@ -192,6 +192,7 @@ const el = {
   historyList: document.getElementById('historyList'),
   clearHistoryBtn: document.getElementById('clearHistoryBtn'),
   appVersionLabel: document.getElementById('appVersionLabel'),
+  cornerVersion: document.getElementById('cornerVersion'),
   refreshLogsBtn: document.getElementById('refreshLogsBtn'),
   copyLogsUiBtn: document.getElementById('copyLogsUiBtn'),
   reportBugUiBtn: document.getElementById('reportBugUiBtn'),
@@ -835,6 +836,9 @@ async function refreshServerStatus() {
     const res = await fetch('/api/status');
     const data = await res.json();
     state.serverStatus = data;
+    if (el.cornerVersion && data.appVersion) {
+      el.cornerVersion.textContent = `v${data.appVersion}`;
+    }
 
     const useLocal = data.provider === 'local' || !data.hasApiKey;
 

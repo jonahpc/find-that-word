@@ -13,7 +13,7 @@ const ENV_PATH = path.join(DATA_DIR, '.env');
 const LOG_FILE = process.env.APP_LOG_FILE || path.join(DATA_DIR, 'logs', 'app.log');
 fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
 
-const APP_VERSION = process.env.APP_VERSION || '1.0.14';
+const APP_VERSION = process.env.APP_VERSION || '1.0.15';
 const GITHUB_REPO = process.env.GITHUB_REPO || 'jonahpc/find-that-word';
 const logBuffer = [];
 
@@ -629,7 +629,7 @@ function serveStatic(req, res, pathname) {
   }
   const ext = path.extname(resolved).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache' });
+  res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-store' });
   fs.createReadStream(resolved).pipe(res);
 }
 

@@ -49,6 +49,19 @@ html, body {
   display: none !important;
 }
 
+.corner-version {
+  position: fixed;
+  right: 10px;
+  bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  opacity: 0.45;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+}
+
 .app-shell {
   max-width: 500px;
   min-height: 100dvh;

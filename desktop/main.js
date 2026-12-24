@@ -421,12 +421,14 @@ async function checkAndApplyOtaUpdate(bundledBackendDir) {
     } catch { /* ignore corrupt meta */ }
   }
 
-  // Quietly check GitHub for newer UI/server files (3s timeout so offline stays instant!)
+  // Quietly check GitHub for newer UI/server files (3.5s timeout so offline stays instant!)
+  // Cache-buster query param bypasses GitHub Raw CDN's 5-minute edge cache.
+  const bust = Date.now();
   try {
     sendStatus({ step: 'Checking for updates...', percent: 10 });
-    const res = await fetch(`${OTA_RAW_BASE}/ota-manifest.json`, {
+    const res = await fetch(`${OTA_RAW_BASE}/ota-manifest.json?t=${bust}`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(4500),
     });
     if (!res.ok) {
       logLine('info', `OTA check skipped (HTTP ${res.status})`);
@@ -450,7 +452,7 @@ async function checkAndApplyOtaUpdate(bundledBackendDir) {
 
     for (const relPath of remote.files) {
       if (relPath.includes('..') || path.isAbsolute(relPath)) continue;
-      const fileRes = await fetch(`${OTA_RAW_BASE}/${relPath}`, {
+      const fileRes = await fetch(`${OTA_RAW_BASE}/${relPath}?v=${encodeURIComponent(remote.version)}&t=${bust}`, {
         cache: 'no-store',
         signal: AbortSignal.timeout(8000),
       });
