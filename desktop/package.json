@@ -1,7 +1,7 @@
 {
   "name": "find-that-word-desktop",
   "productName": "Find That Word",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "A calm, 100% local & private word-finding app for people with aphasia.",
   "main": "main.js",
   "scripts": {
@@ -14,6 +14,7 @@
   "build": {
     "appId": "com.findthatword.app",
     "productName": "Find That Word",
+    "afterPack": "scripts/after-pack-sign.cjs",
     "directories": {
       "output": "../dist"
     },
@@ -50,6 +51,7 @@
       }
     ],
     "mac": {
+      "identity": null,
       "category": "public.app-category.medical",
       "target": [
         {
