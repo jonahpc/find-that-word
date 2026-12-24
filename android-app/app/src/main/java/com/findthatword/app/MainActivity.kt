@@ -43,6 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -180,8 +183,29 @@ fun FindThatWordScreen(
     var updateProgress by remember { mutableIntStateOf(0) }
     var updateCheckMsg by remember { mutableStateOf("") }
 
+    val appVersion = remember { AppUpdater.currentVersionName(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lastUpdateCheckMs by remember { mutableLongStateOf(0L) }
+
     LaunchedEffect(Unit) {
+        lastUpdateCheckMs = System.currentTimeMillis()
         availableUpdate = AppUpdater.checkForUpdate(context)
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val now = System.currentTimeMillis()
+                if (now - lastUpdateCheckMs > 60_000L && !isUpdatingApp) {
+                    lastUpdateCheckMs = now
+                    scope.launch {
+                        availableUpdate = AppUpdater.checkForUpdate(context)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(modelInstalled) {
@@ -483,6 +507,7 @@ fun FindThatWordScreen(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = BgCream) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -738,6 +763,52 @@ fun FindThatWordScreen(
                                         }
                                     }
                                 }
+
+                                // Brief Talk / Done reminder below Type
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (!isListening) SurfaceWhite else Color.Transparent,
+                                        border = if (!isListening) BorderStroke(1.dp, BorderSoft) else null
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Box(Modifier.size(9.dp).clip(CircleShape).background(SagePrimary))
+                                            Text(
+                                                "Press the green button to start",
+                                                fontSize = 14.sp,
+                                                fontWeight = if (!isListening) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (!isListening) InkDark else InkMuted.copy(alpha = 0.7f)
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isListening) Color(0xFFFCECEB) else Color.Transparent,
+                                        border = if (isListening) BorderStroke(1.dp, Color(0xFFE8B9B5)) else null
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFFC4473E)))
+                                            Text(
+                                                "Press the red \"Done\" button to stop",
+                                                fontSize = 14.sp,
+                                                fontWeight = if (isListening) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (isListening) Color(0xFF8E251F) else InkMuted.copy(alpha = 0.7f)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -933,6 +1004,17 @@ fun FindThatWordScreen(
                     }
                 }
             }
+        }
+        Text(
+            "v$appVersion",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = InkMuted.copy(alpha = 0.45f),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 12.dp, bottom = 6.dp)
+        )
         }
     }
 
